@@ -1,0 +1,10 @@
+# Core data processing (verified in notebooks 01-04)
+pandas==3.1.2
+numpy==2.5.5
+
+# Jupyter notebook kernel execution
+ipykernel==7.4.0
+
+# Note: Visualization libraries (matplotlib, seaborn), scipy, and ML/agent
+# frameworks are intentionally omitted until they are actually imported in code.
+# Optional: install `jupyterlab` separately if running notebooks outside VS Code.
