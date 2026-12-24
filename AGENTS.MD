@@ -116,24 +116,47 @@ supply-chain-iq/
 ├── data/
 │   ├── raw/
 │   ├── processed/
+│   │   ├── features_eligible.csv
+│   │   ├── targets_eligible.csv
+│   │   ├── payment_features_alternative.csv
+│   │   └── split_assignment.csv
 │   └── external/
 │
 ├── notebooks/
 │   ├── 01_data_exploration.ipynb
-│   ├── 02_data_preprocessing.ipynb
-│   └── 03_feature_engineering.ipynb
+│   ├── 02_relationship_analysis.ipynb
+│   ├── 03_data_preprocessing.ipynb
+│   ├── 04_feature_engineering.ipynb
+│   ├── 05_baseline_modeling.ipynb
+│   ├── 06_baseline_training_colab.ipynb
+│   └── 07_drift_and_feature_ablation_colab.ipynb
 │
 ├── src/
 │   ├── data/
+│   │   ├── split.py
+│   │   └── temporal_cv.py
 │   ├── features/
+│   │   ├── __init__.py
+│   │   └── estimated_delivery.py
 │   ├── models/
+│   │   ├── __init__.py
+│   │   ├── preprocessing.py
+│   │   └── baselines.py
 │   └── evaluation/
+│       ├── __init__.py
+│       ├── metrics.py
+│       └── ablation.py
 │
 ├── models/
 │
 ├── app/
 │
 ├── tests/
+│   ├── test_split.py
+│   ├── test_preprocessing.py
+│   ├── test_metrics.py
+│   ├── test_estimated_delivery.py
+│   └── test_temporal_cv.py
 │
 ├── requirements.txt
 ├── README.md
@@ -323,6 +346,7 @@ Note that the item aggregation contains 98,666 orders because it was calculated 
 | Prediction-time definition & feature availability audit | Completed |
 | Feature engineering | Completed |
 | Pre-modeling audit & feature refinement | Completed |
+| Train/validation/test temporal split | Completed |
 | Baseline ML model | Pending |
 | Model evaluation | Pending |
 | Model interpretation | Pending |
@@ -441,9 +465,7 @@ Target variables were constructed and validated in `notebooks/03_data_preprocess
 
 ---
 
----
-
-## 10. Machine Learning Problem Definition
+## 11. Machine Learning Problem Definition
 
 The initial ML development should focus on two tasks.
 
@@ -511,7 +533,7 @@ Do not claim failed-delivery prediction until an appropriate target and training
 
 ---
 
-## 11. Proposed Technology Stack
+## 12. Proposed Technology Stack
 
 Use technologies incrementally.
 
@@ -534,7 +556,7 @@ Prioritize reliable data processing, baseline ML, evaluation, and explainability
 
 ---
 
-## 12. Mandatory Rules for the AI Agent Continuing This Project
+## 13. Mandatory Rules for the AI Agent Continuing This Project
 
 These rules are mandatory.
 
@@ -585,6 +607,8 @@ Do not skip data validation and jump directly into model training.
 
 Do not provide several unrelated implementation stages at once.
 
+**Training Execution Policy (Local PC Constraint):** Model training is executed by the user in **Google Colab** due to local PC hardware limitations. The AI agent writes notebooks, reusable modules, and tests, but **does not execute training code** locally.
+
 When the user provides execution output:
 
 1. Interpret the actual output.
@@ -595,7 +619,7 @@ When the user provides execution output:
 
 ---
 
-## 13. Current Project Position
+## 14. Current Project Position
 
 The project has completed initial data exploration, key validation, order-item aggregation, master dataset construction, timestamp conversion, timestamp anomaly analysis, target variable construction and validation, **prediction-time definition & feature availability audit**, and **feature engineering** in `notebooks/04_feature_engineering.ipynb`.
 
@@ -616,4 +640,77 @@ The project has completed initial data exploration, key validation, order-item a
   - `targets_eligible.csv`: `(96470, 4)` (`order_id`, `delivery_duration_days`, `is_late`, `is_late_timestamp`)
   - `payment_features_alternative.csv`: `(96470, 5)` (`order_id` + 4 conditional payment features for ablation)
   - Excluded 8 orders missing `order_delivered_customer_date`; retained all 1,373 chronology-anomaly orders for downstream sensitivity testing.
-- **Immediate next task:** Design the train/validation/test split strategy (temporal or stratified) and build baseline ML models for Task A (regression) and Task B (classification). Fit imputation and encoding **only** on the training fold.
+
+### Completed Temporal Train/Validation/Test Split (`notebooks/05_baseline_modeling.ipynb`)
+
+- **Prediction scenario:** Order placement / checkout (`order_purchase_timestamp`).
+- **Split strategy:** Deterministic chronological split via `src/data/split.py::temporal_split(df, time_col="order_purchase_timestamp", train_frac=0.70, val_frac=0.15)`, sorted ascending by `("order_purchase_timestamp", "order_id")` using `mergesort`.
+- **Unit tests:** `tests/test_split.py` — `9 passed in 1.01s` (`pytest-9.2.0`, Python `3.15.3`). Verified non-overlapping complete coverage, temporal ordering, determinism across shuffled input, and `ValueError` on invalid fractions.
+- **Artifact locations:**
+  - `src/data/split.py`
+  - `tests/test_split.py`
+  - `notebooks/05_baseline_modeling.ipynb` (7 executed code cells, split & validation only; no model training)
+  - `data/processed/split_assignment.csv`: `(96470, 2)` with columns `order_id,split` (ignored by `.gitignore` rule `data/processed/*`).
+
+#### Split Sizes & Temporal Ranges
+
+| Split | Rows | Share (%) | Min `order_purchase_timestamp` | Max `order_purchase_timestamp` |
+|---|---:|---:|---|---|
+| `train` | 67,529 | 70.0000% | `2016-09-15 12:16:38` | `2018-04-15 20:12:35` |
+| `val` | 14,470 | 14.9995% | `2018-04-15 20:17:11` | `2018-06-21 08:29:29` |
+| `test` | 14,471 | 15.0005% | `2018-06-21 08:41:07` | `2018-08-29 15:00:37` |
+
+#### Timestamp Anomaly Distribution per Split (Analysis Only — Not Used as Features)
+
+Total `has_timestamp_anomaly` in eligible dataset (`n = 96,470`): **`1,373`** (exact match with Section 9.3, difference `+0`). `missing_carrier` is `1` (down from `2` in `master_df` because 1 row also lacked `order_delivered_customer_date` and was excluded from eligible data).
+
+| Split | Orders | `has_timestamp_anomaly` | Anomaly (%) | `carrier_before_approval` | `delivery_before_carrier` | `missing_approval` | `missing_carrier` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `train` | 67,529 | 144 | 0.2132% | 121 | 23 | 14 | 1 |
+| `val` | 14,470 | 518 | 3.5798% | 518 | 0 | 0 | 0 |
+| `test` | 14,471 | 711 | 4.9133% | 711 | 0 | 0 | 0 |
+
+#### Target Distributions per Split (`is_late` Calendar-Date Primary & `delivery_duration_days`)
+
+| Split | Orders | On-Time (`0`) | Late (`1`) | Late (%) | Imbalance Ratio (`0 : 1`) |
+|---|---:|---:|---:|---:|---:|
+| `train` | 67,529 | 62,239 | 5,290 | 7.8337% | `11.77 : 1` |
+| `val` | 14,470 | 13,846 | 624 | 4.3124% | `22.19 : 1` |
+| `test` | 14,471 | 13,851 | 620 | 4.2844% | `22.34 : 1` |
+
+| Split | Mean (days) | Std (days) | Min | 25% | Median | 75% | 95% | 99% | Max |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `train` | 13.8242 | 10.2489 | 0.5334 | 7.4508 | 11.4753 | 17.1892 | 31.9969 | 48.9415 | 209.6286 |
+| `val` | 10.8405 | 7.7157 | 0.8925 | 5.9356 | 8.9094 | 14.0257 | 24.8479 | 37.4841 | 143.4114 |
+| `test` | 8.3680 | 5.4616 | 0.8634 | 5.0561 | 7.2291 | 10.2728 | 17.9464 | 27.9503 | 78.9632 |
+
+#### Findings to Watch in Next Stage
+
+1. **Strong temporal shift in `is_late` rate:** Train has `7.8337%` late (`11.77 : 1`) vs val `4.3124%` (`22.19 : 1`) and test `4.2844%` (`22.34 : 1`). Late-rate spikes occur inside `train` (`2017-11`: `12.4040%`, `2018-02`: `14.1266%`, `2018-03`: `18.9633%`), while `2018-06` drops to `1.1647%` (straddling `val` and `test`).
+2. **Downward shift in `delivery_duration_days`:** Mean/median duration drops from `13.8242 / 11.4753` days (`train`) to `10.8405 / 8.9094` (`val`) and `8.3680 / 7.2291` (`test`). Evaluate regression calibration and residual bias by period.
+3. **Heavy concentration of timestamp anomalies in `val` and `test`:** `1,229` of `1,373` anomalies (`89.51%`) fall in `val` (`518`, `3.5798%`) and `test` (`711`, `4.9133%`), all of type `anomaly_carrier_before_approval`. Downstream sensitivity testing (with vs without anomaly rows) is essential before finalizing conclusions.
+4. **Small-sample months inside `train`:** `2016-09` has `1` order (`1` late, `100.0000%`) and `2016-12` has `1` order (`0` late, `0.0000%`). No eligible delivered orders appear for `2016-11`.
+5. **Sufficient positive counts for evaluation, but higher imbalance:** `val` has `624` positive cases and `test` has `620` positive cases — usable for PR-AUC/ROC-AUC, though classification thresholds tuned on `train` should be calibrated carefully on `val`.
+
+### Executed Baseline Training Results (`notebooks/06_baseline_training_colab.ipynb` — User-Executed in Colab, Temporal Val)
+
+- **Task A (`delivery_duration_days`, regression, temporal val):** `dummy_median` MAE `5.69`, `ridge` MAE `6.47` (worse than dummy), `lightgbm` MAE `4.59` and R² `0.294`.
+- **Task B (`is_late`, calendar-date primary, temporal val):** `train` prevalence `0.0783`, `val` prevalence `0.0431`. Val ROC-AUC: `logistic_regression` `0.642`, `lightgbm` `0.639`. Val PR-AUC: `logistic_regression` `0.068`, `lightgbm` `0.082`. Train ROC-AUC `lightgbm` `0.899` (large train–val gap indicating overfitting and drift).
+- **Drift diagnostic (stratified random split on `train + val` only, NOT the primary split):** `lightgbm` ROC-AUC `0.789`.
+- **Test set:** Strictly isolated and untouched.
+- **Unproven hypothesis to test:** `purchase_year` and `purchase_month` may lie outside the `train` range on the temporal split, causing Ridge and other models to extrapolate poorly.
+
+### Created Drift Analysis & Feature Ablation Notebook and Supporting Modules (NOT YET EXECUTED)
+
+- `notebooks/07_drift_and_feature_ablation_colab.ipynb`: **Created (all cell outputs empty, not executed)** for Google Colab execution by the user. Covers:
+  - Monthly `late_rate` and `delivery_duration_days` analysis on `train + val` with small-sample flagging and `purchase_year`/`purchase_month` range checks.
+  - New feature candidate `estimated_delivery_days` (`order_estimated_delivery_date - order_purchase_timestamp` in days) — **availability assumption at checkout is UNVERIFIED** and must be confirmed; `is_late` shares the same estimated delivery date.
+  - Feature ablation (`V0`–`V4`) across existing builders (dummy, linear, LightGBM with configurable multi-seed runs), clean vs `has_timestamp_anomaly` subset checks, and expanding-window temporal CV on `train + val` (`V0` and `V4`, LightGBM).
+  - Outputs CSV tables and PNG plots to `models/ablation_v1/` (without modifying `features_eligible.csv`, `05`, `06`, or `models/baseline_v1`). The `test` split remains strictly isolated and untouched.
+- `src/features/__init__.py` and `src/features/estimated_delivery.py`: `compute_estimated_delivery_days` and `audit_estimated_delivery_days`.
+- `src/data/temporal_cv.py`: `build_expanding_window_folds` (non-test expanding-window chronological CV with `test_order_ids` leakage guard).
+- `src/evaluation/ablation.py`: `build_feature_variants` and `summarize_metric_table`.
+- `tests/test_estimated_delivery.py` and `tests/test_temporal_cv.py`: **Written, not executed.**
+- `notebooks/05_baseline_modeling.ipynb`, `notebooks/06_baseline_training_colab.ipynb`, `data/processed/*`, and `models/baseline_v1/*` remain unchanged.
+
+- **Immediate next task:** User uploads the required files to Google Drive / Colab, runs `notebooks/07_drift_and_feature_ablation_colab.ipynb`, and shares the actual execution output. The agent will interpret the real outputs before making any feature-selection or hyperparameter-tuning decisions.
