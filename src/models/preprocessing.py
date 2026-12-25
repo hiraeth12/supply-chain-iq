@@ -6,10 +6,36 @@ from typing import Sequence
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+
+class QuantileClipper(BaseEstimator, TransformerMixin):
+    """Clip numeric features per column using quantiles fit strictly on training data."""
+
+    def __init__(self, lower_quantile: float = 0.01, upper_quantile: float = 0.99) -> None:
+        self.lower_quantile = lower_quantile
+        self.upper_quantile = upper_quantile
+
+    def fit(self, X: np.ndarray | pd.DataFrame, y: object = None) -> "QuantileClipper":
+        if not (0.0 <= self.lower_quantile < self.upper_quantile <= 1.0):
+            raise ValueError(
+                f"Expected 0 <= lower_quantile < upper_quantile <= 1, got "
+                f"({self.lower_quantile}, {self.upper_quantile})."
+            )
+        arr = np.asarray(X, dtype=np.float64)
+        if arr.ndim != 2:
+            raise ValueError(f"Expected 2-D array, got shape {arr.shape}.")
+        self.lower_ = np.nanquantile(arr, self.lower_quantile, axis=0)
+        self.upper_ = np.nanquantile(arr, self.upper_quantile, axis=0)
+        return self
+
+    def transform(self, X: np.ndarray | pd.DataFrame) -> np.ndarray:
+        arr = np.asarray(X, dtype=np.float64)
+        return np.clip(arr, self.lower_, self.upper_)
 
 
 def infer_feature_columns(
@@ -60,10 +86,12 @@ def build_preprocessor(
     categorical_cols: Sequence[str],
     scale_numeric: bool = False,
     sparse_output: bool = False,
+    clip_quantiles: tuple[float, float] | None = None,
 ) -> ColumnTransformer:
     """Build a scikit-learn ``ColumnTransformer`` to be fit on training data only.
 
-    - Numeric features: median imputation, optional ``StandardScaler``.
+    - Numeric features: median imputation, optional ``QuantileClipper`` (when
+      ``clip_quantiles`` is supplied), optional ``StandardScaler``.
     - Categorical features: constant ``"unknown"`` imputation and
       ``OneHotEncoder(handle_unknown="ignore")`` so unseen validation categories
       do not raise errors.
@@ -79,6 +107,10 @@ def build_preprocessor(
         for linear models such as Ridge and Logistic Regression).
     sparse_output:
         Passed to ``OneHotEncoder(sparse_output=...)``. Defaults to ``False``.
+    clip_quantiles:
+        Optional ``(lower_q, upper_q)`` quantiles for ``QuantileClipper`` fit
+        strictly on training data. Defaults to ``None`` (exact prior behavior,
+        no clipping).
 
     Returns
     -------
@@ -108,6 +140,11 @@ def build_preprocessor(
         num_steps: list[tuple[str, object]] = [
             ("imputer", SimpleImputer(strategy="median")),
         ]
+        if clip_quantiles is not None:
+            q_low, q_high = clip_quantiles
+            num_steps.append(
+                ("clipper", QuantileClipper(lower_quantile=q_low, upper_quantile=q_high))
+            )
         if scale_numeric:
             num_steps.append(("scaler", StandardScaler()))
         transformers.append(("num", Pipeline(steps=num_steps), num_list))

@@ -17,6 +17,7 @@ def build_regression_models(
     categorical_cols: Sequence[str],
     random_state: int = 42,
     use_gpu: bool = False,
+    lgbm_extra_params: dict[str, object] | None = None,
 ) -> dict[str, Pipeline]:
     """Construct unfitted baseline regression pipelines for Task A.
 
@@ -36,6 +37,11 @@ def build_regression_models(
     use_gpu:
         If ``True``, set LightGBM ``device="gpu"`` (requires GPU runtime and
         GPU-enabled LightGBM build). Defaults to ``False`` (CPU).
+    lgbm_extra_params:
+        Optional dictionary of extra keyword arguments merged into the
+        ``LGBMRegressor`` parameters (e.g., ``objective``, ``bagging_fraction``,
+        ``feature_fraction``, ``bagging_freq``). Defaults to ``None``, which
+        reproduces the exact baseline configuration.
 
     Returns
     -------
@@ -52,6 +58,8 @@ def build_regression_models(
     }
     if use_gpu:
         lgbm_params["device"] = "gpu"
+    if lgbm_extra_params:
+        lgbm_params.update(lgbm_extra_params)
 
     return {
         "dummy_median": Pipeline(
@@ -93,6 +101,8 @@ def build_classification_models(
     categorical_cols: Sequence[str],
     random_state: int = 42,
     use_gpu: bool = False,
+    lgbm_extra_params: dict[str, object] | None = None,
+    lr_clip_quantiles: tuple[float, float] | None = None,
 ) -> dict[str, Pipeline]:
     """Construct unfitted baseline classification pipelines for Task B.
 
@@ -113,6 +123,15 @@ def build_classification_models(
     use_gpu:
         If ``True``, set LightGBM ``device="gpu"`` (requires GPU runtime and
         GPU-enabled LightGBM build). Defaults to ``False`` (CPU).
+    lgbm_extra_params:
+        Optional dictionary of extra keyword arguments merged into the
+        ``LGBMClassifier`` parameters (e.g., ``bagging_fraction``,
+        ``feature_fraction``, ``bagging_freq``). Defaults to ``None``, which
+        reproduces the exact baseline configuration.
+    lr_clip_quantiles:
+        Optional ``(low, high)`` quantile clipping bounds fit strictly on train
+        numeric features before scaling for ``logistic_regression``. Defaults
+        to ``None`` (exact previous behavior, no clipping).
 
     Returns
     -------
@@ -129,6 +148,8 @@ def build_classification_models(
     }
     if use_gpu:
         lgbm_params["device"] = "gpu"
+    if lgbm_extra_params:
+        lgbm_params.update(lgbm_extra_params)
 
     return {
         "dummy_prior": Pipeline(
@@ -144,6 +165,7 @@ def build_classification_models(
                         numeric_cols=numeric_cols,
                         categorical_cols=categorical_cols,
                         scale_numeric=True,
+                        clip_quantiles=lr_clip_quantiles,
                     ),
                 ),
                 (

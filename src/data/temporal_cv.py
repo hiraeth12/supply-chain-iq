@@ -14,6 +14,7 @@ def build_expanding_window_folds(
     val_size: int | None = None,
     min_train_size: int = 1,
     test_order_ids: Collection[str] | None = None,
+    gap_days: float = 0.0,
 ) -> list[dict[str, object]]:
     """Build chronological expanding-window folds with equal-sized validation windows.
 
@@ -42,6 +43,11 @@ def build_expanding_window_folds(
     test_order_ids:
         Optional collection of held-out test ``order_id`` values to verify zero
         leakage into expanding-window CV.
+    gap_days:
+        Optional embargo gap in days between the end of the training window and
+        the start of the validation window. Default ``0.0`` reproduces the exact
+        existing behavior. When ``> 0``, training rows must satisfy
+        ``time_col <= val_min_time - Timedelta(days=gap_days)``.
 
     Returns
     -------
@@ -61,6 +67,8 @@ def build_expanding_window_folds(
         raise ValueError(f"n_folds must be >= 2 (got {n_folds}).")
     if min_train_size < 1:
         raise ValueError(f"min_train_size must be >= 1 (got {min_train_size}).")
+    if gap_days < 0:
+        raise ValueError(f"gap_days must be >= 0 (got {gap_days}).")
 
     required_cols = {"order_id", time_col}
     missing = required_cols - set(df.columns)
@@ -119,8 +127,18 @@ def build_expanding_window_folds(
         val_start = n - (n_folds - k + 1) * effective_val_size
         val_end = val_start + effective_val_size
 
-        train_slice = sorted_df.iloc[:val_start]
         val_slice = sorted_df.iloc[val_start:val_end]
+        val_min = val_slice[time_col].iloc[0]
+
+        train_slice = sorted_df.iloc[:val_start]
+        if gap_days > 0:
+            cutoff = val_min - pd.Timedelta(days=float(gap_days))
+            train_slice = train_slice[train_slice[time_col] <= cutoff]
+            if len(train_slice) < min_train_size:
+                raise ValueError(
+                    f"Not enough training rows in fold {k} after applying gap_days={gap_days}: "
+                    f"got {len(train_slice)} < min_train_size={min_train_size}."
+                )
 
         train_ids = train_slice["order_id"].tolist()
         val_ids = val_slice["order_id"].tolist()
@@ -129,11 +147,15 @@ def build_expanding_window_folds(
             raise RuntimeError(f"Overlapping order_id detected in fold {k}.")
 
         train_max = train_slice[time_col].iloc[-1]
-        val_min = val_slice[time_col].iloc[0]
         if train_max > val_min:
             raise RuntimeError(
                 f"Chronological order violated in fold {k}: "
                 f"train_max_time={train_max} > val_min_time={val_min}."
+            )
+        if gap_days > 0 and train_max > (val_min - pd.Timedelta(days=float(gap_days))):
+            raise RuntimeError(
+                f"Gap constraint violated in fold {k}: "
+                f"train_max_time={train_max}, val_min_time={val_min}, gap_days={gap_days}."
             )
 
         folds.append(
