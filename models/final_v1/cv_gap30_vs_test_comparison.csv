@@ -1,0 +1,8 @@
+task,metric,cv_gap30,test_value,source_cv
+A (LGBM L1 H0),MAE (mean seeds),5.335,3.7841,hasil CV pengguna
+A (LGBM L1 H0),skill_vs_dummy,0.203,0.2283,hasil CV pengguna
+B (LR clip H0),ROC-AUC,0.679,0.6008,hasil CV pengguna
+B (LR clip H0),PR-AUC lift,2.05,1.6874,hasil CV pengguna
+B (LR clip H0),precision@5%,0.229,0.1091,hasil CV pengguna
+B (LR clip H0),recall@5%,0.152,0.1274,hasil CV pengguna
+B (LR clip H0),precision@10%,0.199,0.0787,hasil CV pengguna

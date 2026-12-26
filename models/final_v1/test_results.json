@@ -1,0 +1,55 @@
+{
+  "task_a_summary": {
+    "n_test": 14471.0,
+    "mae_seed_mean": 3.7840609740571725,
+    "mae_seed_min": 3.770215312435701,
+    "mae_seed_max": 3.7923765772655043,
+    "rmse_seed_mean": 5.290682464351819,
+    "r2_seed_mean": 0.06155152247934966,
+    "skill_vs_dummy_seed_mean": 0.22831482082554824,
+    "mae_mean_pred": 3.779839882705779,
+    "rmse_mean_pred": 5.284775756661061,
+    "r2_mean_pred": 0.06364912201355333,
+    "skill_vs_dummy_mean_pred": 0.2291756297972175,
+    "dummy_mae": 4.903633082736354,
+    "dummy_rmse": 6.140250502413539,
+    "dummy_r2": -0.26403084722691883
+  },
+  "task_b_summary": {
+    "n_test": 14471.0,
+    "n_positives_test": 620.0,
+    "train_prevalence": 0.07634245716673631,
+    "test_prevalence": 0.04284430930827172,
+    "roc_auc": 0.6008126815112919,
+    "pr_auc": 0.07229398279780139,
+    "pr_auc_lift": 1.6873648791402964,
+    "dummy_roc_auc": 0.5,
+    "dummy_pr_auc_lift": 1.0
+  },
+  "task_b_topk": [
+    {
+      "k_frac": 0.05,
+      "n_samples": 14471,
+      "n_flagged": 724,
+      "flagged_frac": 0.050031096676110845,
+      "n_positives_total": 620,
+      "n_positives_in_top_k": 79,
+      "prevalence_test": 0.04284430930827172,
+      "precision": 0.10911602209944751,
+      "recall": 0.12741935483870967,
+      "lift_vs_test_prevalence": 2.546803154517911
+    },
+    {
+      "k_frac": 0.1,
+      "n_samples": 14471,
+      "n_flagged": 1448,
+      "flagged_frac": 0.10006219335222169,
+      "n_positives_total": 620,
+      "n_positives_in_top_k": 114,
+      "prevalence_test": 0.04284430930827172,
+      "precision": 0.0787292817679558,
+      "recall": 0.18387096774193548,
+      "lift_vs_test_prevalence": 1.837566833006594
+    }
+  ]
+}

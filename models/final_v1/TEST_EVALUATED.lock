@@ -1,0 +1,14 @@
+{
+  "evaluated_at_utc": "2026-12-26T12:22:45.541831+00:00",
+  "n_train_final": 76576,
+  "n_test": 14471,
+  "model_hashes_sha256": {
+    "task_a_lgbm_l1_seed7.joblib": "e84513805488a18e7e4c2547a29a5cadc07995b489d38487c6d17fac443e5354",
+    "task_a_lgbm_l1_seed42.joblib": "00e42c25856cde1caa0552a6e3c48a4c42e8f286a4adf78fca2324e608251810",
+    "task_a_lgbm_l1_seed123.joblib": "16c74e80d08a4760e32d64b9f6885012d06154ea3463651d81e6c9b65a72ca45",
+    "task_a_dummy_median.joblib": "9e3f38dc04ff4a36be8fd1fceac8402f2cdfc3dfe47e1910c005b6d0c3fd6f89",
+    "task_b_lr_clip.joblib": "ed5ea203cd64d9c1d947eea65638936bc0beb8a2a9892409d9413dbd00b1d7ee",
+    "task_b_dummy_prior.joblib": "b23689279ceece8567e835b6273b5948572223a7a19b26252f1e94c5fe660388"
+  },
+  "notes": "Single final test evaluation completed under frozen config."
+}
